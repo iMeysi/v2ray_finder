@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-اسکریپت پیدا کردن کانفیگ‌های VLESS سالم با استفاده از کتابخانه v2ray-finder.
-نسخه سازگار با نسخه‌های مختلف کتابخانه (بدون وابستگی به NetworkError).
+Script to find healthy VLESS configs using the v2ray-finder library.
+Compatible with multiple library versions (no dependency on NetworkError).
 """
 
 import os
@@ -9,23 +9,23 @@ from v2ray_finder import V2RayServerFinder, RateLimitError
 
 
 def main():
-    # --- تنظیمات ---
-    # حداکثر تأخیر قابل قبول (میلی‌ثانیه)
+    # --- Settings ---
+    # Maximum acceptable latency (milliseconds)
     MAX_LATENCY_MS = 800.0
-    # حداقل امتیاز کیفیت (از 0 تا 100)
+    # Minimum quality score (0 to 100)
     MIN_QUALITY_SCORE = 60.0
-    # تایم‌اوت برای هر تست سلامت (ثانیه)
+    # Timeout for each health check (seconds)
     HEALTH_TIMEOUT = 5.0
-    # نام فایل خروجی
+    # Output file name
     OUTPUT_FILE = "working_vless.txt"
 
-    print("🔍 در حال جستجو و بررسی سلامت سرورها... (ممکن است چند دقیقه طول بکشد)")
+    print("Searching and health-checking servers... (this may take a few minutes)")
 
     try:
-        # ایجاد نمونه از Finder (توکن را به‌طور خودکار از محیط می‌خواند)
+        # Create Finder instance (reads token from environment automatically)
         finder = V2RayServerFinder.from_env()
 
-        # دریافت سرورها همراه با بررسی سلامت
+        # Fetch servers with health check enabled
         servers = finder.get_servers_with_health(
             check_health=True,
             health_timeout=HEALTH_TIMEOUT,
@@ -34,17 +34,17 @@ def main():
         )
 
         if not servers:
-            print("⚠️ هیچ سرور سالمی با معیارهای تعیین‌شده پیدا نشد.")
+            print("WARNING: No healthy servers found matching the criteria.")
             return
 
-        # فیلتر کردن فقط پروتکل VLESS
+        # Filter only VLESS protocol
         vless_servers = [s for s in servers if s.get("protocol") == "vless"]
 
         if not vless_servers:
-            print("⚠️ در میان سرورهای سالم، هیچ کانفیگ VLESS یافت نشد.")
+            print("WARNING: No VLESS configs found among healthy servers.")
             return
 
-        # فیلتر نهایی بر اساس تأخیر مجاز
+        # Final filter based on acceptable latency
         final_servers = []
         for s in vless_servers:
             latency = s.get("latency_ms")
@@ -52,24 +52,24 @@ def main():
                 final_servers.append(s)
 
         if not final_servers:
-            print(f"⚠️ هیچ کانفیگ VLESS با تأخیر کمتر از {MAX_LATENCY_MS}ms پیدا نشد.")
+            print(f"WARNING: No VLESS configs with latency below {MAX_LATENCY_MS}ms found.")
             return
 
-        # مرتب‌سازی بر اساس تأخیر (از کم به زیاد)
+        # Sort by latency (lowest first)
         final_servers.sort(key=lambda x: x.get("latency_ms", float('inf')))
 
-        # ذخیره در فایل
+        # Save to file
         with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
             for s in final_servers:
                 config = s.get("config", "")
                 if config.startswith("vless://"):
                     f.write(config + "\n")
 
-        # نمایش خلاصه نتایج
+        # Show summary
         print("\n" + "=" * 60)
-        print(f"✅ {len(final_servers)} کانفیگ VLESS سالم پیدا شد و در فایل '{OUTPUT_FILE}' ذخیره گردید.")
-        print("\n📊 ۱۰ سرور برتر (بر اساس تأخیر):")
-        print(f"{'پروتکل':<8} | {'کیفیت':<8} | {'تأخیر (ms)':<12} | {'آدرس (بخشی)'}")
+        print(f"OK: {len(final_servers)} healthy VLESS configs found and saved to '{OUTPUT_FILE}'.")
+        print("\nTop 10 servers (by latency):")
+        print(f"{'Protocol':<8} | {'Quality':<8} | {'Latency (ms)':<12} | {'Address (partial)'}")
         print("-" * 60)
         for s in final_servers[:10]:
             config_snippet = s.get("config", "")[:40] + "..."
@@ -81,19 +81,19 @@ def main():
             )
 
     except RateLimitError as e:
-        print(f"❌ خطای محدودیت نرخ GitHub: {e}")
-        print("   لطفاً یک GITHUB_TOKEN معتبر تنظیم کنید.")
+        print(f"ERROR: GitHub rate limit exceeded: {e}")
+        print("   Please set a valid GITHUB_TOKEN.")
     except Exception as e:
-        # مدیریت عمومی همه خطاهای دیگر (شامل خطاهای شبکه)
+        # General handler for all other errors (including network errors)
         err_msg = str(e)
         if "rate limit" in err_msg.lower():
-            print(f"❌ خطای محدودیت نرخ GitHub: {err_msg}")
-            print("   لطفاً یک GITHUB_TOKEN معتبر تنظیم کنید.")
+            print(f"ERROR: GitHub rate limit exceeded: {err_msg}")
+            print("   Please set a valid GITHUB_TOKEN.")
         elif "network" in err_msg.lower() or "connection" in err_msg.lower() or "timeout" in err_msg.lower():
-            print(f"❌ خطای شبکه: {err_msg}")
-            print("   اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.")
+            print(f"ERROR: Network error: {err_msg}")
+            print("   Check your internet connection and try again.")
         else:
-            print(f"❌ خطای پیش‌بینی‌نشده: {err_msg}")
+            print(f"ERROR: Unexpected error: {err_msg}")
 
 
 if __name__ == "__main__":
