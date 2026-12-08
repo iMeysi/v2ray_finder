@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
 اسکریپت پیدا کردن کانفیگ‌های VLESS سالم با استفاده از کتابخانه v2ray-finder.
+نسخه سازگار با نسخه‌های مختلف کتابخانه (بدون وابستگی به NetworkError).
 """
 
 import os
-from v2ray_finder import V2RayServerFinder, RateLimitError, NetworkError
+from v2ray_finder import V2RayServerFinder, RateLimitError
+
 
 def main():
     # --- تنظیمات ---
@@ -24,7 +26,6 @@ def main():
         finder = V2RayServerFinder.from_env()
 
         # دریافت سرورها همراه با بررسی سلامت
-        # این متد خودش کار تست TCP و اندازه‌گیری تأخیر را انجام می‌دهد[reference:1]
         servers = finder.get_servers_with_health(
             check_health=True,
             health_timeout=HEALTH_TIMEOUT,
@@ -72,15 +73,28 @@ def main():
         print("-" * 60)
         for s in final_servers[:10]:
             config_snippet = s.get("config", "")[:40] + "..."
-            print(f"{s.get('protocol', 'N/A'):<8} | {s.get('quality_score', 0):<8.1f} | {s.get('latency_ms', 0):<12.1f} | {config_snippet}")
+            print(
+                f"{s.get('protocol', 'N/A'):<8} | "
+                f"{s.get('quality_score', 0):<8.1f} | "
+                f"{s.get('latency_ms', 0):<12.1f} | "
+                f"{config_snippet}"
+            )
 
     except RateLimitError as e:
         print(f"❌ خطای محدودیت نرخ GitHub: {e}")
         print("   لطفاً یک GITHUB_TOKEN معتبر تنظیم کنید.")
-    except NetworkError as e:
-        print(f"❌ خطای شبکه: {e}")
     except Exception as e:
-        print(f"❌ خطای پیش‌بینی‌نشده: {e}")
+        # مدیریت عمومی همه خطاهای دیگر (شامل خطاهای شبکه)
+        err_msg = str(e)
+        if "rate limit" in err_msg.lower():
+            print(f"❌ خطای محدودیت نرخ GitHub: {err_msg}")
+            print("   لطفاً یک GITHUB_TOKEN معتبر تنظیم کنید.")
+        elif "network" in err_msg.lower() or "connection" in err_msg.lower() or "timeout" in err_msg.lower():
+            print(f"❌ خطای شبکه: {err_msg}")
+            print("   اتصال اینترنت خود را بررسی کنید و دوباره تلاش کنید.")
+        else:
+            print(f"❌ خطای پیش‌بینی‌نشده: {err_msg}")
+
 
 if __name__ == "__main__":
     main()
